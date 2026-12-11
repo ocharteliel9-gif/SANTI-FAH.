@@ -1,5 +1,5 @@
 
-name: Build SANTI FAH Debug APK
+name: Build SANTI-FAH Debug APK
 
 on:
   workflow_dispatch:
@@ -7,6 +7,9 @@ on:
     paths:
       - 'santi-fah.zip'
       - '.github/workflows/**'
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -22,27 +25,36 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Verify ZIP
+        run: |
+          test -s santi-fah.zip
+          file santi-fah.zip
+          unzip -t santi-fah.zip
+
       - name: Extract Android project
         run: |
-          test -f santi-fah.zip
           mkdir project
           unzip -q santi-fah.zip -d project
 
       - name: Find Gradle project
         run: |
-          GRADLE_FILE=$(find project -name gradlew -type f | head -n 1)
-          test -n "$GRADLE_FILE"
+          GRADLE_FILE=$(find project -type f -name gradlew | head -n 1)
+          if [ -z "$GRADLE_FILE" ]; then
+            echo "ERROR: No se encontró gradlew"
+            exit 1
+          fi
           echo "GRADLE_DIR=$(dirname "$GRADLE_FILE")" >> "$GITHUB_ENV"
 
       - name: Build Debug APK
         run: |
           cd "$GRADLE_DIR"
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SANTI-FAH-debug
-          path: project/**/build/outputs/apk/debug/*.apk
+          path: |
+            **/build/outputs/apk/debug/*.apk
           if-no-files-found: error
